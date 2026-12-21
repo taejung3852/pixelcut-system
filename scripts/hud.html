@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>HUD Overlay</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      background: transparent;
+      -webkit-font-smoothing: antialiased;
+    }
+    #hud-svg {
+      position: absolute;
+      inset: 0;
+      width: 1080px;
+      height: 1920px;
+    }
+    .en-font { font-family: 'SF Pro Rounded', 'Arial Rounded MT Bold', 'Helvetica Neue', sans-serif; font-weight: 900; }
+    .cjk-font { font-family: 'Apple SD Gothic Neo', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'SF Pro Rounded', sans-serif; font-weight: 800; }
+    .sub-font { font-family: 'SF Pro Rounded', 'Apple SD Gothic Neo', 'Hiragino Sans', sans-serif; font-weight: 800; }
+    .outlined {
+      paint-order: stroke fill;
+      stroke: #0c0a08;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+  </style>
+</head>
+<body>
+  <svg id="hud-svg" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="txt-shadow" x="-15%" y="-15%" width="130%" height="140%">
+        <feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#000000" flood-opacity="0.38" />
+      </filter>
+      <filter id="pill-shadow" x="-15%" y="-25%" width="130%" height="160%">
+        <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#000000" flood-opacity="0.42" />
+      </filter>
+      <filter id="radiant-glow" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="12" result="blur" />
+        <feMerge>
+          <feMergeNode in="blur" />
+          <feMergeNode in="SourceGraphic" />
+        </feMerge>
+      </filter>
+      <filter id="sparkle-glow" x="-80%" y="-80%" width="260%" height="260%">
+        <feGaussianBlur stdDeviation="5.5" result="blur" />
+        <feMerge>
+          <feMergeNode in="blur" />
+          <feMergeNode in="SourceGraphic" />
+        </feMerge>
+      </filter>
+      <clipPath id="peel-canvas-clip">
+        <rect id="peel-clip-rect" x="148" y="340" width="784" height="1040" rx="10" ry="10" />
+      </clipPath>
+      <radialGradient id="peel-burst-grad" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.96" />
+        <stop offset="38%" stop-color="#fff4c4" stop-opacity="0.62" />
+        <stop offset="72%" stop-color="#ffd966" stop-opacity="0.22" />
+        <stop offset="100%" stop-color="#ffd966" stop-opacity="0" />
+      </radialGradient>
+      <radialGradient id="peel-ambient-grad" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#fff8d6" stop-opacity="0.55" />
+        <stop offset="55%" stop-color="#ffe599" stop-opacity="0.24" />
+        <stop offset="100%" stop-color="#ffe599" stop-opacity="0" />
+      </radialGradient>
+      <linearGradient id="peel-sheen-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
+        <stop offset="28%" stop-color="#fff8dc" stop-opacity="0.22" />
+        <stop offset="48%" stop-color="#ffffff" stop-opacity="0.82" />
+        <stop offset="56%" stop-color="#fff3b8" stop-opacity="0.72" />
+        <stop offset="75%" stop-color="#ffffff" stop-opacity="0.18" />
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+      </linearGradient>
+    </defs>
+
+    <!-- Radiant All-Peeled Reveal Flourish (paint_peel mode only; sits behind text overlays) -->
+    <g id="peel-fx-group" opacity="0" display="none">
+      <!-- Warm sunlit ambient bloom around canvas -->
+      <ellipse id="peel-ambient" cx="540" cy="860" rx="530" ry="670" fill="url(#peel-ambient-grad)" opacity="0" />
+      <!-- Clipped glossy diagonal crystal shine sweep + inner flash -->
+      <g clip-path="url(#peel-canvas-clip)">
+        <circle id="peel-burst" cx="540" cy="860" r="640" fill="url(#peel-burst-grad)" opacity="0" />
+        <g id="peel-sheen" transform="translate(-520, 860) rotate(28)">
+          <rect x="-150" y="-920" width="300" height="1840" fill="url(#peel-sheen-grad)" />
+          <rect x="175" y="-920" width="46" height="1840" fill="rgba(255,255,255,0.52)" />
+        </g>
+      </g>
+      <!-- Luminous champagne-gold rim glow tracing the unveiled portrait frame -->
+      <rect id="peel-rim" x="137" y="329" width="806" height="1062" rx="15" ry="15"
+            fill="none" stroke="#fff1a8" stroke-width="8" filter="url(#radiant-glow)" opacity="0" />
+      <!-- Twinkling 4-point starlight sparkles container (populated via JS) -->
+      <g id="peel-sparkles" filter="url(#sparkle-glow)"></g>
+    </g>
+
+    <!-- Header: Large English + Compact KO·JA Sub + Difficulty Pill -->
+    <g id="header-group" filter="url(#txt-shadow)" transform="translate(540, 198)">
+      <text id="q-en" class="en-font outlined" x="0" y="0" text-anchor="middle"
+            font-size="68" fill="#ffffff" stroke-width="16" letter-spacing="-0.5">
+        DO YOU KNOW WHO THIS IS?
+      </text>
+      <text id="q-sub" class="cjk-font outlined" x="0" y="50" text-anchor="middle"
+            font-size="31" fill="#f8f4ec" stroke-width="9" letter-spacing="0.2" display="none">
+        누구인지 아시나요? · 誰かわかりますか？
+      </text>
+    </g>
+
+    <!-- Color-coded Difficulty Badge (e.g., DIFFICULTY 7/10) -->
+    <g id="diff-group" filter="url(#pill-shadow)" transform="translate(540, 304)" display="none">
+      <rect id="diff-bg" x="-176" y="-24" width="352" height="48" rx="24" ry="24"
+            fill="#ea580c" stroke="#0c0a08" stroke-width="5" />
+      <rect id="diff-hi" x="-168" y="-19" width="336" height="16" rx="10" ry="10"
+            fill="rgba(255,255,255,0.22)" />
+      <text id="diff-text" class="en-font outlined" x="0" y="10" text-anchor="middle"
+            font-size="29" fill="#ffffff" stroke-width="6" letter-spacing="1.0">
+        DIFFICULTY 7/10
+      </text>
+    </g>
+
+    <!-- Subtle Channel Handle above Clay Slab -->
+    <text id="watermark" class="en-font" x="540" y="366" text-anchor="middle"
+          font-size="23" fill="rgba(45, 28, 14, 0.56)" display="none"></text>
+
+    <!-- Viewer Request Shoutout Pill (0.15s -> 3.75s, strictly above clay slab y=422) -->
+    <g id="req-group" filter="url(#pill-shadow)" transform="translate(540, 422)" opacity="0" display="none">
+      <rect id="req-bg" x="-230" y="-21" width="460" height="42" rx="21" ry="21"
+            fill="rgba(15, 23, 42, 0.88)" stroke="#facc15" stroke-width="3.2" />
+      <text id="req-text" class="en-font" x="0" y="8" text-anchor="middle"
+            font-size="23" fill="#fef08a" letter-spacing="0.4">
+        ★ REQUESTED BY @viewer
+      </text>
+    </g>
+
+    <!-- Bottom Cutting Counter (Strictly inside YouTube Shorts safe zone) -->
+    <g id="counter-group" filter="url(#txt-shadow)" transform="translate(540, 1448)">
+      <text id="cuts-text" class="en-font outlined" x="0" y="0" text-anchor="middle"
+            font-size="36" fill="#ffffff" stroke-width="9" letter-spacing="0.4">
+        0 CUTS
+      </text>
+      <text id="pixels-text" class="en-font outlined" x="0" y="62" text-anchor="middle"
+            font-size="70" fill="#ffffff" stroke-width="15" letter-spacing="-0.5">
+        1 PIXEL
+      </text>
+    </g>
+
+    <!-- Reveal Name: Gold English Main + Compact KO·JA Sub + Tagline (Safe zone y <= 1580) -->
+    <g id="reveal-group" filter="url(#txt-shadow)" opacity="0" transform="translate(540, 1474) scale(0.74)">
+      <text id="reveal-en" class="en-font outlined" x="0" y="0" text-anchor="middle"
+            font-size="82" fill="#ffd639" stroke-width="17" letter-spacing="0.8">
+        THOR
+      </text>
+      <text id="reveal-cjk" class="cjk-font outlined" x="0" y="50" text-anchor="middle"
+            font-size="36" fill="#ffffff" stroke-width="10" letter-spacing="0.4" display="none"></text>
+      <text id="reveal-sub" class="sub-font outlined" x="0" y="90" text-anchor="middle"
+            font-size="27" fill="#f4efe6" stroke-width="8" letter-spacing="0.3">
+        Avengers: Doomsday
+      </text>
+    </g>
+  </svg>
+
+  <script>
+    let PLAN = null;
+    let FAKEOUT = null;
+    let BASE_Q_EN = 'DO YOU KNOW WHO THIS IS?';
+    let BASE_Q_SUB = '';
+    let BASE_EGG_HOOK_SUB = '숨은 물체 찾으셨나요?';
+    let BASE_DIFF_LABEL = '';
+    let BASE_DIFF_COLOR = '#ea580c';
+    let HEADER_Y = 198;
+    let DIFF_Y = 304;
+    let REVEAL_Y = 1474;
+
+    const dom = {
+      headerGroup: document.getElementById('header-group'),
+      qEn: document.getElementById('q-en'),
+      qSub: document.getElementById('q-sub'),
+      diffGroup: document.getElementById('diff-group'),
+      diffBg: document.getElementById('diff-bg'),
+      diffHi: document.getElementById('diff-hi'),
+      diffText: document.getElementById('diff-text'),
+      counterGroup: document.getElementById('counter-group'),
+      cutsText: document.getElementById('cuts-text'),
+      pixelsText: document.getElementById('pixels-text'),
+      revealGroup: document.getElementById('reveal-group'),
+      revealEn: document.getElementById('reveal-en'),
+      revealCjk: document.getElementById('reveal-cjk'),
+      revealSub: document.getElementById('reveal-sub'),
+      watermark: document.getElementById('watermark'),
+      reqGroup: document.getElementById('req-group'),
+      reqBg: document.getElementById('req-bg'),
+      reqText: document.getElementById('req-text'),
+      peelFxGroup: document.getElementById('peel-fx-group'),
+      peelClipRect: document.getElementById('peel-clip-rect'),
+      peelAmbient: document.getElementById('peel-ambient'),
+      peelBurst: document.getElementById('peel-burst'),
+      peelSheen: document.getElementById('peel-sheen'),
+      peelRim: document.getElementById('peel-rim'),
+      peelSparkles: document.getElementById('peel-sparkles'),
+    };
+
+    // Normalized starlight sparkle coordinates around the portrait frame (u,v in [0..1] of artwork rect, slight negative/over-1 for outer halo)
+    const STAR_LAYOUT = [
+      { u: -0.01, v:  0.02, sz: 34, delay: 0.00, dur: 1.55, color: '#fff9d6', rot: 12 },
+      { u:  1.01, v:  0.03, sz: 38, delay: 0.08, dur: 1.70, color: '#ffffff', rot: -18 },
+      { u: -0.05, v:  0.20, sz: 24, delay: 0.22, dur: 1.45, color: '#ffe580', rot: 22 },
+      { u:  1.05, v:  0.22, sz: 28, delay: 0.14, dur: 1.65, color: '#fff9d6', rot: -15 },
+      { u: -0.04, v:  0.44, sz: 26, delay: 0.34, dur: 1.60, color: '#ffffff', rot: 16 },
+      { u:  1.04, v:  0.48, sz: 32, delay: 0.26, dur: 1.75, color: '#ffe580', rot: -20 },
+      { u: -0.05, v:  0.72, sz: 30, delay: 0.18, dur: 1.50, color: '#fff9d6', rot: 14 },
+      { u:  1.05, v:  0.75, sz: 26, delay: 0.38, dur: 1.65, color: '#ffffff', rot: -12 },
+      { u:  0.01, v:  0.99, sz: 36, delay: 0.06, dur: 1.80, color: '#ffe580', rot: 20 },
+      { u:  0.99, v:  0.98, sz: 34, delay: 0.16, dur: 1.70, color: '#fff9d6', rot: -24 },
+      { u:  0.24, v: -0.02, sz: 24, delay: 0.30, dur: 1.50, color: '#ffffff', rot: 10 },
+      { u:  0.76, v: -0.01, sz: 26, delay: 0.12, dur: 1.65, color: '#ffe580', rot: -16 },
+      { u:  0.22, v:  1.02, sz: 22, delay: 0.42, dur: 1.45, color: '#fff9d6', rot: 18 },
+      { u:  0.78, v:  1.02, sz: 25, delay: 0.24, dur: 1.60, color: '#ffffff', rot: -14 },
+      { u:  0.08, v:  0.11, sz: 20, delay: 0.48, dur: 1.40, color: '#e0f7ff', rot: 25 },
+      { u:  0.92, v:  0.88, sz: 22, delay: 0.52, dur: 1.45, color: '#e0f7ff', rot: -22 },
+    ];
+    let ACTIVE_FX_BOX = { x: 195, y: 513, w: 688, h: 881, cx: 539, cy: 954, rimPad: 4, rx: 8 };
+    let ACTIVE_STARS = [];
+    let peelStarEls = [];
+    let RADIANT_ENABLED = false;
+    let HAS_EASTER_EGG = false;
+    let HAS_REQUESTED_BY = false;
+    let lastPillStage = 'base';
+
+    function initRadiantFx(isPeelMode) {
+      ACTIVE_FX_BOX = isPeelMode
+        ? { x: 148, y: 340, w: 784, h: 1040, cx: 540, cy: 860, rimPad: 11, rx: 10 }
+        : { x: 195, y: 513, w: 688, h: 881, cx: 539, cy: 954, rimPad: 5, rx: 8 };
+      const b = ACTIVE_FX_BOX;
+      dom.peelClipRect.setAttribute('x', String(b.x));
+      dom.peelClipRect.setAttribute('y', String(b.y));
+      dom.peelClipRect.setAttribute('width', String(b.w));
+      dom.peelClipRect.setAttribute('height', String(b.h));
+      dom.peelClipRect.setAttribute('rx', String(b.rx));
+      dom.peelClipRect.setAttribute('ry', String(b.rx));
+
+      dom.peelRim.setAttribute('x', String(b.x - b.rimPad));
+      dom.peelRim.setAttribute('y', String(b.y - b.rimPad));
+      dom.peelRim.setAttribute('width', String(b.w + b.rimPad * 2));
+      dom.peelRim.setAttribute('height', String(b.h + b.rimPad * 2));
+      dom.peelRim.setAttribute('rx', String(b.rx + 4));
+      dom.peelRim.setAttribute('ry', String(b.rx + 4));
+
+      dom.peelAmbient.setAttribute('cx', String(b.cx));
+      dom.peelAmbient.setAttribute('cy', String(b.cy));
+      dom.peelAmbient.setAttribute('rx', String(Math.round(b.w * 0.68)));
+      dom.peelAmbient.setAttribute('ry', String(Math.round(b.h * 0.65)));
+
+      dom.peelBurst.setAttribute('cx', String(b.cx));
+      dom.peelBurst.setAttribute('cy', String(b.cy));
+
+      ACTIVE_STARS = STAR_LAYOUT.map((st) => ({
+        ...st,
+        x: b.x + st.u * b.w,
+        y: b.y + st.v * b.h,
+      }));
+      dom.peelSparkles.innerHTML = '';
+      peelStarEls = ACTIVE_STARS.map((st) => {
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('opacity', '0');
+        const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        p.setAttribute('d', 'M 0,-1 C 0.14,-0.22 0.22,-0.14 1,0 C 0.22,0.14 0.14,0.22 0,1 C -0.14,0.22 -0.22,0.14 -1,0 C -0.22,-0.14 -0.14,-0.22 0,-1 Z');
+        p.setAttribute('fill', st.color);
+        const core = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        core.setAttribute('r', '0.26');
+        core.setAttribute('fill', '#ffffff');
+        g.appendChild(p);
+        g.appendChild(core);
+        dom.peelSparkles.appendChild(g);
+        return g;
+      });
+    }
+
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const smoothstep = (e0, e1, x) => {
+      const t = clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+    const easeOutBack = (t) => {
+      const c1 = 1.70158, c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    };
+
+    function fitSvgText(el, maxWidth, baseSize) {
+      el.setAttribute('font-size', String(baseSize));
+      const len = el.getComputedTextLength();
+      if (len > maxWidth) {
+        const scaled = Math.floor(baseSize * (maxWidth / len));
+        el.setAttribute('font-size', String(scaled));
+      }
+    }
+
+    function difficultyColor(lvl) {
+      if (lvl <= 3) return '#16a34a';      // Easy: vivid emerald
+      if (lvl <= 5) return '#d97706';      // Medium: warm amber
+      if (lvl <= 7) return '#ea580c';      // Hard: blazing orange
+      return '#dc2626';                    // Extreme (8-10): intense crimson
+    }
+
+    window.initHud = (cfg) => {
+      PLAN = cfg.plan;
+      if (cfg.questionEn) dom.qEn.textContent = cfg.questionEn;
+      if (cfg.answerEn) dom.revealEn.textContent = cfg.answerEn;
+      if (cfg.subtitle) dom.revealSub.textContent = cfg.subtitle;
+
+      // Compact question sub (HUD v3: KO-only by default; pass questionSub: "" for EN-only global/Marvel)
+      const qSubStr = cfg.questionSub !== undefined
+        ? cfg.questionSub
+        : '누구인지 아시나요?';
+      const hasQSub = Boolean(qSubStr && qSubStr.trim().length > 0);
+      BASE_EGG_HOOK_SUB = cfg.eggHookSub !== undefined ? cfg.eggHookSub : '숨은 물체 찾으셨나요?';
+
+      // Compact answer sub (HUD v3: KO-only by default for K-Pop; pass answerSub: "" for EN-only global/Marvel)
+      const answerCjkStr = cfg.answerSub !== undefined
+        ? cfg.answerSub
+        : (cfg.includeAnswerJa
+          ? [cfg.answerKo, cfg.answerJa].filter(Boolean).join(' · ')
+          : (cfg.answerKo || ''));
+      const hasAnswerCjk = Boolean(answerCjkStr && answerCjkStr.trim().length > 0);
+
+      // Difficulty badge (1..10) or Fakeout start badge
+      FAKEOUT = cfg.fakeout || null;
+      BASE_Q_EN = cfg.questionEn || 'DO YOU KNOW WHO THIS IS?';
+      BASE_Q_SUB = hasQSub ? qSubStr : '';
+      const hasDiff = Boolean((typeof cfg.difficulty === 'number' && cfg.difficulty >= 1 && cfg.difficulty <= 10) || (FAKEOUT && FAKEOUT.badgeStart));
+
+      // Top layout spacing
+      if (hasQSub && hasDiff) {
+        HEADER_Y = 192;
+        DIFF_Y = 304;
+        dom.qSub.textContent = qSubStr;
+        dom.qSub.setAttribute('y', '50');
+        dom.qSub.removeAttribute('display');
+        dom.watermark.setAttribute('y', '366');
+        fitSvgText(dom.qEn, 980, 68);
+        fitSvgText(dom.qSub, 940, 31);
+      } else if (hasQSub) {
+        HEADER_Y = 216;
+        dom.qSub.textContent = qSubStr;
+        dom.qSub.setAttribute('y', '54');
+        dom.qSub.removeAttribute('display');
+        dom.watermark.setAttribute('y', '318');
+        fitSvgText(dom.qEn, 980, 68);
+        fitSvgText(dom.qSub, 940, 33);
+      } else if (hasDiff) {
+        HEADER_Y = 214;
+        DIFF_Y = 286;
+        dom.qSub.setAttribute('display', 'none');
+        dom.watermark.setAttribute('y', '348');
+        fitSvgText(dom.qEn, 980, 68);
+      } else {
+        HEADER_Y = 244;
+        dom.qSub.setAttribute('display', 'none');
+        dom.watermark.setAttribute('y', '302');
+        fitSvgText(dom.qEn, 980, 68);
+      }
+
+      if (hasDiff) {
+        const lvl = typeof cfg.difficulty === 'number' ? Math.round(cfg.difficulty) : 5;
+        BASE_DIFF_LABEL = (FAKEOUT && FAKEOUT.badgeStart) || cfg.difficultyLabel || `DIFFICULTY  ${lvl}/10`;
+        BASE_DIFF_COLOR = (FAKEOUT && FAKEOUT.badgeColor) || difficultyColor(lvl);
+        setPill(BASE_DIFF_LABEL, BASE_DIFF_COLOR);
+        dom.diffGroup.setAttribute('transform', `translate(540, ${DIFF_Y})`);
+        dom.diffGroup.removeAttribute('display');
+      } else {
+        dom.diffGroup.setAttribute('display', 'none');
+      }
+
+      // Bottom reveal layout (strictly inside YouTube Shorts safe zone y <= 1580)
+      if (hasAnswerCjk) {
+        REVEAL_Y = 1472;
+        dom.revealCjk.textContent = answerCjkStr;
+        dom.revealCjk.setAttribute('y', '50');
+        dom.revealCjk.removeAttribute('display');
+        dom.revealSub.setAttribute('y', '90');
+        fitSvgText(dom.revealEn, 940, 80);
+        fitSvgText(dom.revealCjk, 940, 35);
+        fitSvgText(dom.revealSub, 940, 26);
+      } else {
+        REVEAL_Y = 1482;
+        dom.revealCjk.setAttribute('display', 'none');
+        dom.revealSub.setAttribute('y', '54');
+        fitSvgText(dom.revealEn, 940, 86);
+        fitSvgText(dom.revealSub, 940, 36);
+      }
+
+      if (cfg.watermark) {
+        dom.watermark.textContent = cfg.watermark;
+        dom.watermark.removeAttribute('display');
+      }
+      HAS_REQUESTED_BY = Boolean(cfg.requestedBy && String(cfg.requestedBy).trim().length > 0);
+      if (HAS_REQUESTED_BY) {
+        const handleRaw = String(cfg.requestedBy).trim();
+        const handle = handleRaw.startsWith('@') ? handleRaw : `@${handleRaw}`;
+        dom.reqText.textContent = `★  REQUESTED BY ${handle}`;
+        fitSvgText(dom.reqText, 780, 23);
+        const rw = Math.max(300, Math.min(860, dom.reqText.getComputedTextLength() + 56));
+        dom.reqBg.setAttribute('x', String(-rw / 2));
+        dom.reqBg.setAttribute('width', String(rw));
+        dom.reqGroup.removeAttribute('display');
+        dom.reqGroup.setAttribute('opacity', '0');
+      } else {
+        dom.reqGroup.setAttribute('display', 'none');
+      }
+      HAS_EASTER_EGG = Boolean(cfg.easterEgg);
+      const isPeelMode = Boolean(PLAN && PLAN.mode === 'paint_peel');
+      const isKnifeMode = Boolean(PLAN && !PLAN.mode);
+      RADIANT_ENABLED = isPeelMode || isKnifeMode;
+      lastPillStage = 'base';
+      if (RADIANT_ENABLED) {
+        initRadiantFx(isPeelMode);
+        dom.peelFxGroup.removeAttribute('display');
+      } else {
+        dom.peelFxGroup.setAttribute('display', 'none');
+      }
+    };
+
+    function setPill(label, color) {
+      dom.diffText.textContent = label;
+      fitSvgText(dom.diffText, 840, 29);
+      dom.diffBg.setAttribute('fill', color);
+      const tw = Math.max(260, Math.min(920, dom.diffText.getComputedTextLength() + 68));
+      dom.diffBg.setAttribute('x', String(-tw / 2));
+      dom.diffBg.setAttribute('width', String(tw));
+      dom.diffHi.setAttribute('x', String(-(tw - 16) / 2));
+      dom.diffHi.setAttribute('width', String(tw - 16));
+    }
+
+    let lastTwistState = null;
+
+    window.setHudTime = (t) => {
+      const isWax = PLAN && PLAN.mode === 'wax_scrape';
+      const isVoxel = PLAN && PLAN.mode === 'voxel_evo';
+      const isPeel = PLAN && PLAN.mode === 'paint_peel';
+      let completed = 0;
+      let pixels = 1;
+      let voxStage = null;
+      let peelPct = 0;
+      let peelIdx = 0;
+      if (isWax) {
+        for (let i = 0; i < PLAN.dots.length; i++) {
+          if (PLAN.dots[i].popTime <= t) completed = i + 1;
+          else break;
+        }
+      } else if (isVoxel) {
+        voxStage = PLAN.stages[0];
+        for (let i = 0; i < PLAN.stages.length; i++) {
+          if (PLAN.stages[i].tStart <= t) voxStage = PLAN.stages[i];
+          else break;
+        }
+      } else if (isPeel) {
+        let acc = 0;
+        for (let i = 0; i < PLAN.strips.length; i++) {
+          const st = PLAN.strips[i];
+          if (t >= st.tEnd) { acc += st.areaFrac; peelIdx = i + 1; }
+          else if (t > st.tStart) {
+            const u = clamp((t - st.tStart) / Math.max(0.01, st.tEnd - st.tStart), 0, 1);
+            acc += st.areaFrac * u;
+            peelIdx = i + 1;
+          }
+        }
+        peelPct = Math.min(100, Math.round(acc * 100));
+      } else {
+        for (let i = 0; i < PLAN.cuts.length; i++) {
+          if (PLAN.cuts[i].time <= t) completed = i + 1;
+          else break;
+        }
+        pixels = completed === 0 ? 1 : PLAN.cuts[completed - 1].pixelsAfter;
+      }
+      let qScale = t < 0.25 ? lerp(0.92, 1.0, easeOutBack(clamp(t / 0.25, 0, 1))) : 1.0;
+      let qShakeX = 0;
+      let dScale = t < 0.30 ? lerp(0.86, 1.0, easeOutBack(clamp(t / 0.30, 0, 1))) : 1.0;
+      let dShakeX = 0;
+      let dRot = 0;
+
+      // Optional mid-video Fakeout / Plot-Twist animation (e.g. Hulk? -> WAIT... NOT HULK?!)
+      if (FAKEOUT) {
+        const twT = typeof FAKEOUT.twistTime === 'number' ? FAKEOUT.twistTime : 10.5;
+        const twisted = t >= twT;
+        if (lastTwistState !== twisted) {
+          lastTwistState = twisted;
+          if (twisted) {
+            if (FAKEOUT.twistQEn) { dom.qEn.textContent = FAKEOUT.twistQEn; fitSvgText(dom.qEn, 980, 68); }
+            dom.qEn.setAttribute('fill', FAKEOUT.twistQColor || '#ffe45e');
+            if (FAKEOUT.twistQSub) { dom.qSub.textContent = FAKEOUT.twistQSub; fitSvgText(dom.qSub, 940, 31); }
+            if (FAKEOUT.twistBadge) setPill(FAKEOUT.twistBadge, FAKEOUT.twistColor || '#dc2626');
+          } else {
+            dom.qEn.textContent = BASE_Q_EN; fitSvgText(dom.qEn, 980, 68);
+            dom.qEn.setAttribute('fill', '#ffffff');
+            if (BASE_Q_SUB) { dom.qSub.textContent = BASE_Q_SUB; fitSvgText(dom.qSub, 940, 31); }
+            if (BASE_DIFF_LABEL) setPill(BASE_DIFF_LABEL, BASE_DIFF_COLOR);
+          }
+        }
+        if (twisted && t < twT + 0.65) {
+          const u = (t - twT) / 0.65;
+          const damp = Math.exp(-u * 4.8);
+          dShakeX = Math.sin(u * Math.PI * 6) * 20 * damp;
+          dRot = Math.sin(u * Math.PI * 5) * 4.5 * damp;
+          dScale = 1.0 + 0.20 * damp;
+          qShakeX = Math.sin(u * Math.PI * 5) * 10 * damp;
+          qScale = 1.0 + 0.06 * damp;
+        }
+      }
+
+      // Radiant Completion Pill Pop at Reveal -> Optional Easter-Egg Rewatch Hook right after reveal (0.35s) for seamless loop!
+      if (RADIANT_ENABLED && dom.diffGroup.getAttribute('display') !== 'none') {
+        const eggHookStart = PLAN.revealTime + 0.35;
+        let stage = 'base';
+        if (HAS_EASTER_EGG && t >= eggHookStart) {
+          stage = 'egg_hook';
+        } else if (t >= PLAN.revealTime - 0.02) {
+          stage = 'complete';
+        } else if (FAKEOUT && lastTwistState) {
+          stage = 'twist';
+        }
+        if (lastPillStage !== stage) {
+          lastPillStage = stage;
+          if (stage === 'egg_hook') {
+            setPill('👀  DID YOU SPOT THE HIDDEN OBJECT?', '#7c3aed');
+            if (BASE_Q_SUB && BASE_EGG_HOOK_SUB) {
+              dom.qSub.textContent = BASE_EGG_HOOK_SUB;
+              dom.qSub.setAttribute('fill', '#fde047');
+              fitSvgText(dom.qSub, 940, 32);
+            }
+          } else if (stage === 'complete') {
+            const doneLabel = isPeel
+              ? '✨  100% PEELED · COMPLETE  ✨'
+              : '✨  COMPLETE · 12,288 PIXELS  ✨';
+            setPill(doneLabel, '#eab308');
+            if (BASE_Q_SUB) {
+              dom.qSub.textContent = (FAKEOUT && lastTwistState && FAKEOUT.twistQSub) ? FAKEOUT.twistQSub : BASE_Q_SUB;
+              dom.qSub.setAttribute('fill', '#f8f4ec');
+              fitSvgText(dom.qSub, 940, 31);
+            }
+          } else if (stage === 'twist') {
+            if (FAKEOUT.twistBadge) setPill(FAKEOUT.twistBadge, FAKEOUT.twistColor || '#dc2626');
+            if (BASE_Q_SUB && FAKEOUT.twistQSub) {
+              dom.qSub.textContent = FAKEOUT.twistQSub;
+              dom.qSub.setAttribute('fill', '#f8f4ec');
+              fitSvgText(dom.qSub, 940, 31);
+            }
+          } else if (BASE_DIFF_LABEL) {
+            setPill(BASE_DIFF_LABEL, BASE_DIFF_COLOR);
+            if (BASE_Q_SUB) {
+              dom.qSub.textContent = BASE_Q_SUB;
+              dom.qSub.setAttribute('fill', '#f8f4ec');
+              fitSvgText(dom.qSub, 940, 31);
+            }
+          }
+        }
+        if (stage === 'complete' && t < PLAN.revealTime + 0.55) {
+          const cu = clamp((t - (PLAN.revealTime - 0.02)) / 0.45, 0, 1);
+          dScale = lerp(0.84, 1.0, easeOutBack(cu));
+        } else if (stage === 'egg_hook') {
+          const eu = clamp((t - eggHookStart) / 0.42, 0, 1);
+          const pulse = 1.0 + 0.03 * Math.sin((t - eggHookStart) * 9.0);
+          dScale = (eu < 1 ? lerp(0.82, 1.0, easeOutBack(eu)) : 1.0) * pulse;
+        }
+      }
+
+      // Viewer Request Shoutout Pill ("★ REQUESTED BY @handle") -> REVEAL PHASE ONLY (keeps 0~3s hook 100% clean!)
+      if (HAS_REQUESTED_BY) {
+        const reqStart = PLAN.revealTime + 0.14;
+        if (t < reqStart) {
+          dom.reqGroup.setAttribute('opacity', '0');
+        } else if (t < reqStart + 0.38) {
+          const u = clamp((t - reqStart) / 0.38, 0, 1);
+          dom.reqGroup.setAttribute('opacity', smoothstep(0, 0.72, u).toFixed(4));
+          dom.reqGroup.setAttribute('transform', `translate(540, 422) scale(${lerp(0.80, 1.0, easeOutBack(u)).toFixed(4)})`);
+        } else {
+          dom.reqGroup.setAttribute('opacity', '1');
+          dom.reqGroup.setAttribute('transform', 'translate(540, 422) scale(1)');
+        }
+      }
+
+      dom.headerGroup.setAttribute('transform', `translate(${(540 + qShakeX).toFixed(2)}, ${HEADER_Y}) scale(${qScale.toFixed(4)})`);
+      if (dom.diffGroup.getAttribute('display') !== 'none') {
+        dom.diffGroup.setAttribute('transform', `translate(${(540 + dShakeX).toFixed(2)}, ${DIFF_Y}) rotate(${dRot.toFixed(2)}) scale(${dScale.toFixed(4)})`);
+      }
+      if (isWax) {
+        const pct = Math.min(100, Math.round((completed / Math.max(1, PLAN.totalDots)) * 100));
+        dom.cutsText.textContent = `${completed} / ${PLAN.totalDots} WAX DOTS`;
+        dom.pixelsText.textContent = `${pct}% REVEALED`;
+      } else if (isPeel) {
+        dom.cutsText.textContent = `PEEL ${Math.max(1, peelIdx)} / ${PLAN.totalStrips}`;
+        dom.pixelsText.textContent = `${peelPct}% PEELED`;
+      } else if (isVoxel && voxStage) {
+        const sup = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸'][voxStage.exp] || `^${voxStage.exp}`;
+        dom.cutsText.textContent = `RESOLUTION 2${sup}  (${voxStage.grid}×${voxStage.grid})`;
+        dom.pixelsText.textContent = `${voxStage.estBlocks.toLocaleString('en-US')} ${voxStage.estBlocks === 1 ? 'BLOCK' : 'BLOCKS'}`;
+      } else {
+        dom.cutsText.textContent = `${completed} ${completed === 1 ? 'CUT' : 'CUTS'}`;
+        dom.pixelsText.textContent = `${pixels.toLocaleString('en-US')} ${pixels === 1 ? 'PIXEL' : 'PIXELS'}`;
+      }
+
+      if (t < PLAN.revealTime) {
+        dom.counterGroup.setAttribute('opacity', '1');
+        dom.counterGroup.setAttribute('transform', 'translate(540, 1448) scale(1)');
+        dom.revealGroup.setAttribute('opacity', '0');
+        dom.revealGroup.setAttribute('transform', `translate(540, ${REVEAL_Y}) scale(0.72)`);
+      } else {
+        const ru = clamp((t - PLAN.revealTime) / 0.42, 0, 1);
+        const fadeOut = 1.0 - smoothstep(0.0, 0.26, ru);
+        const popIn = easeOutBack(clamp((ru - 0.04) / 0.86, 0, 1));
+        const revealAlpha = smoothstep(0.03, 0.34, ru);
+        let revRot = 0;
+        if (FAKEOUT && t < PLAN.revealTime + 0.75) {
+          const fu = (t - PLAN.revealTime) / 0.75;
+          revRot = Math.sin(fu * Math.PI * 4) * 5.0 * Math.exp(-fu * 4.0);
+        }
+        dom.counterGroup.setAttribute('opacity', fadeOut.toFixed(4));
+        dom.counterGroup.setAttribute('transform', `translate(540, 1448) scale(${lerp(1.0, 0.86, 1 - fadeOut).toFixed(4)})`);
+        dom.revealGroup.setAttribute('opacity', revealAlpha.toFixed(4));
+        dom.revealGroup.setAttribute('transform', `translate(540, ${REVEAL_Y}) rotate(${revRot.toFixed(2)}) scale(${lerp(0.72, 1.0, popIn).toFixed(4)})`);
+      }
+
+      // Radiant Completion Flourish ("화사하게 샤라랑~✨") for BOTH paint_peel & 222-cut knife Shorts!
+      if (RADIANT_ENABLED) {
+        const fxStart = isPeel ? (PLAN.revealTime - 0.14) : (PLAN.revealTime - 0.06);
+        const dt = t - fxStart;
+        const b = ACTIVE_FX_BOX;
+        if (dt <= 0) {
+          dom.peelFxGroup.setAttribute('opacity', '0');
+        } else {
+          dom.peelFxGroup.setAttribute('opacity', '1');
+          // 1) Warm sunlit ambient bloom around portrait (peaks quickly, lingers softly)
+          const ambIn = smoothstep(0.0, 0.24, dt);
+          const ambOut = 1.0 - smoothstep(0.65, 3.20, dt);
+          const ambAlpha = 0.44 * ambIn * (0.28 + 0.72 * ambOut);
+          dom.peelAmbient.setAttribute('opacity', ambAlpha.toFixed(4));
+
+          // 2) Crisp bright flash burst inside portrait right at 222-cut / 5-peel completion
+          const bIn = smoothstep(0.0, 0.14, dt);
+          const bOut = Math.exp(-Math.max(0, dt - 0.10) * 3.8);
+          const burstAlpha = 0.56 * bIn * bOut;
+          const burstR = Math.round(b.w * 0.58) + Math.min(1, dt / 0.55) * 300;
+          dom.peelBurst.setAttribute('r', burstR.toFixed(1));
+          dom.peelBurst.setAttribute('opacity', burstAlpha.toFixed(4));
+
+          // 3) Glossy diagonal crystal light sweep gliding across the unveiled artwork
+          const sheenU = clamp((dt - 0.06) / 1.25, 0, 1);
+          const sheenEase = sheenU * sheenU * (3 - 2 * sheenU);
+          const sheenX = lerp(b.x - 420, b.x + b.w + 420, sheenEase);
+          const sheenAlpha = (dt > 0.06 && dt < 1.36)
+            ? Math.sin(sheenU * Math.PI) * 0.92
+            : 0;
+          dom.peelSheen.setAttribute('transform', `translate(${sheenX.toFixed(1)}, ${b.cy}) rotate(26)`);
+          dom.peelSheen.setAttribute('opacity', sheenAlpha.toFixed(4));
+
+          // 4) Champagne-gold luminous rim halo pulsing gently around the completed portrait
+          const rimIn = smoothstep(0.02, 0.26, dt);
+          const rimSettle = 0.36 + 0.64 * Math.exp(-Math.max(0, dt - 0.18) * 1.45);
+          const rimPulse = 0.90 + 0.10 * Math.sin(dt * 5.2);
+          const rimAlpha = 0.92 * rimIn * rimSettle * rimPulse * (1.0 - smoothstep(2.90, 3.70, dt));
+          dom.peelRim.setAttribute('opacity', clamp(rimAlpha, 0, 1).toFixed(4));
+
+          // 5) 16 twinkling 4-point diamond starlight sparkles framing the portrait
+          for (let i = 0; i < ACTIVE_STARS.length; i++) {
+            const st = ACTIVE_STARS[i];
+            const el = peelStarEls[i];
+            if (!el) continue;
+            const sd = dt - (0.06 + st.delay);
+            if (sd <= 0) {
+              el.setAttribute('opacity', '0');
+              continue;
+            }
+            const cycle = (sd % st.dur) / st.dur;
+            const waveIdx = Math.floor(sd / st.dur);
+            const decay = waveIdx === 0 ? 1.0 : (waveIdx === 1 ? 0.62 : 0.0);
+            const bell = Math.sin(cycle * Math.PI);
+            const sharp = Math.pow(bell, 0.72);
+            const fadeEnd = 1.0 - smoothstep(3.05, 3.70, dt);
+            const alpha = clamp(sharp * decay * fadeEnd, 0, 1);
+            const sc = st.sz * (0.25 + 0.88 * sharp);
+            const driftY = -18 * clamp(sd / 2.2, 0, 1);
+            const rot = st.rot + sd * 24;
+            el.setAttribute('opacity', alpha.toFixed(4));
+            el.setAttribute('transform', `translate(${st.x.toFixed(1)}, ${(st.y + driftY).toFixed(1)}) rotate(${rot.toFixed(1)}) scale(${sc.toFixed(2)})`);
+          }
+        }
+      }
+    };
+  </script>
+</body>
+</html>
