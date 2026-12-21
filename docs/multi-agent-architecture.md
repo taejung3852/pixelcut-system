@@ -62,7 +62,7 @@
     },
     "lab": {
       "name": "R&D Lab",
-      "role": "Next-gen formats (JS concept -> EEVEE draft -> Cycles final when GPU idle)"
+      "role": "Next-gen formats (JS prototype -> direct Cycles final when GPU idle)"
     }
   }
 }

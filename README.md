@@ -13,7 +13,7 @@ pixelcut-system/
 ├── docs/
 │   ├── channel-playbook.md            # 채널 포맷 · 3D/오디오/HUD v3 스펙 · 사진 선정 공식 · 2+1+1 편성 · 무스포 패키징 · 10개국어/5 SRT
 │   ├── multi-agent-architecture.md    # 5-패널 멀티에이전트 역할 분리 · GPU/브라우저 리소스 충돌 방지 설계
-│   └── retention-audit-playbook.md    # 실측 기반 쇼츠 리텐션 진단 · 데드테일 절단 · R&D 3단계 게이트 노하우
+│   └── retention-audit-playbook.md    # 실측 기반 쇼츠 리텐션 진단 · 데드테일 절단 · R&D 2단계 게이트(JS→Cycles) 노하우
 ├── agents/
 │   ├── studio-upload.md               # 업로드 · 예약 · 10개국어 번역 · 5개국어 .srt · 독립 탭 검증 매뉴얼
 │   ├── studio-comments.md             # 5단계 누락 제로 댓글 검수 · 6종 변주 정성 답글 · 안전 하트 · 요청 알림 루틴
