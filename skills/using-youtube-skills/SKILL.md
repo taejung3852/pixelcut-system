@@ -7,6 +7,14 @@ description: Routes YouTube channel diagnostics, retention audits, viral researc
 
 실측 데이터가 필요한 모든 유튜브 진단·기획 요청은 **추측이나 감에 의존하지 않고, YouTube Studio 7대 실측 소스를 먼저 읽기 전용으로 수집한 뒤** 근거 기반으로 처방한다.
 
+> **단독 사용 vs 선택 의존성 안내**
+> - **단독 사용 가능**: 아래 1~3절의 **라이브 YouTube Studio 7대 실측 수집 · 2지표 병목 진단 · 3단 보고 절차**는 외부 플러그인 없이 이 파일만으로도 그대로 동작한다.
+> - **선택 의존성 (`yt-*` 서브 스킬 연동)**: 4절 라우팅 표의 `yt-audit` · `yt-retention` · `yt-viral` · `yt-package` (`title.py`, `retention.py`, `swipe.py`)까지 함께 실행하려면 오픈소스 플러그인 [**Jakeschincariol/youtube-agent-skill** (MIT)](https://github.com/Jakeschincariol/youtube-agent-skill)을 설치한다:
+>   ```bash
+>   git clone https://github.com/Jakeschincariol/youtube-agent-skill.git
+>   cp -r youtube-agent-skill/skills/yt-* ~/.claude/skills/
+>   ```
+
 ---
 
 ## 1. 핵심 운영 원칙

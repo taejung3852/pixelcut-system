@@ -41,6 +41,21 @@ pixelcut-system/
 > **Quick Start**: `skills/pixelcut/SKILL.md`가 아래 제작 스크립트를 에이전트가 호출하는 실행 매뉴얼입니다.  
 > 로컬에서 실행하려면 `npm install` 후 로열티프리 사운드 에셋(`assets/sfx/`, `assets/bgm/`)과 에피소드 폴더(`episodes/01-example/subject.png`, `config.json`)를 배치하고 `./scripts/make_short.sh episodes/01-example 12`를 실행하면 됩니다.
 
+## Prerequisites & Optional Dependencies
+
+- **222-Cut Production Engine (`scripts/` + `skills/pixelcut`)**:
+  - Blender 5.3+ (Cycles GPU), FFmpeg, Node.js 20+, Google Chrome, `npm install` (`playwright-core`)
+  - 로컬 로열티프리 사운드 파일(`assets/sfx/`, `assets/bgm/` — 저작권/용량상 미포함)
+- **`skills/using-youtube-skills` (선택 의존성)**:
+  - 라이브 YouTube Studio 7대 실측 수집과 2지표 3단 진단은 **단독 사용 가능**합니다.
+  - 4절의 `yt-audit` · `yt-retention` · `yt-viral` · `yt-package` (`title.py`, `retention.py`, `swipe.py`) 연동까지 사용하려면 오픈소스 [**Jakeschincariol/youtube-agent-skill** (MIT)](https://github.com/Jakeschincariol/youtube-agent-skill)을 함께 설치하세요:
+    ```bash
+    git clone https://github.com/Jakeschincariol/youtube-agent-skill.git
+    cp -r youtube-agent-skill/skills/yt-* ~/.claude/skills/
+    ```
+- **`skills/herdr` (선택 의존성)**:
+  - 멀티 패널 에이전트 오케스트레이션용 `herdr` CLI (`hc`, `herdr-app`) 환경에서 동작합니다.
+
 ## Core System Pillars
 
 1. **Production Quality Invariants** — Blender Cycles Metal GPU 단일 연속 4링 라운드 베벨 + 선형 `FLOAT_COLOR` + `1.5~4.5kHz` 크런치 ASMR (`-14.0 LUFS / TP <= -1.2 dBTP`) + 벡터 SVG `HUD v3` + Grade C 색보정.
